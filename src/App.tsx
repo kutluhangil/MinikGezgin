@@ -5,7 +5,6 @@
 */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { GoogleGenAI } from '@google/genai';
 import {
   Upload,
   MapPin,
@@ -34,6 +33,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { auth, db } from './lib/firebase';
+import { generateImage } from './lib/generateImage';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { collection, doc, setDoc, query, onSnapshot, deleteDoc, writeBatch } from 'firebase/firestore';
 
@@ -49,7 +49,7 @@ import UserProfileModal from './components/UserProfileModal';
 import { dict } from './translations';
 
 // Helper: Save Blob
-const saveAs = (blob: Blob, filename: string) => {
+const saveAs = (blob: Blob | string, filename: string) => {
   const link = document.createElement('a');
   link.href = typeof blob === 'string' ? blob : URL.createObjectURL(blob);
   link.download = filename;
@@ -69,17 +69,6 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
   };
   console.error('Firestore Error:', errInfo);
   throw new Error(errInfo.error);
-}
-
-// Lazy AI client
-let _ai: GoogleGenAI | null = null;
-function getAI(): GoogleGenAI {
-  if (!_ai) {
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) throw new Error('GEMINI_API_KEY is not configured.');
-    _ai = new GoogleGenAI({ apiKey: key });
-  }
-  return _ai;
 }
 
 const ASPECT_RATIOS = ["1:1", "9:16", "16:9", "3:4", "4:3"];
@@ -210,41 +199,15 @@ export default function App() {
     }, 500);
 
     try {
-      const config = {
-        imageConfig: {
-          aspectRatio: selectedAspectRatio,
-          imageSize: selectedResolution,
-        },
-        responseModalities: ['IMAGE', 'TEXT'],
-      };
-
-      const contents = [{
-        role: 'user',
-        parts: [
-          ...subjects.map(s => ({ inlineData: { data: s.data, mimeType: s.mimeType } })),
-          { text: `Place these subjects in a famous global location: ${destination}. Additional Details: ${description}. ${stylePreset ? `Style: ${stylePreset}` : ''}. Maintain strict subject consistency.` }
-        ]
-      }];
-
-      const response = await getAI().models.generateContentStream({
-        model: "gemini-3.1-flash-image-preview",
-        config,
-        contents,
+      const imageUrl = await generateImage({
+        subjects,
+        destination,
+        description,
+        style: stylePreset,
+        aspectRatio: selectedAspectRatio,
+        resolution: selectedResolution,
       });
-
-      let finalImageUrl = '';
-      for await (const chunk of response) {
-        const part = chunk.candidates?.[0]?.content?.parts?.[0];
-        if (part?.inlineData) {
-          finalImageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
-        }
-      }
-
-      if (finalImageUrl) {
-        setDestinations(prev => prev.map(adv => adv.id === newAdventure.id ? { ...adv, imageUrl: finalImageUrl, loading: false } : adv));
-      } else {
-        throw new Error("No image generated");
-      }
+      setDestinations(prev => prev.map(adv => adv.id === newAdventure.id ? { ...adv, imageUrl, loading: false } : adv));
     } catch (error: any) {
       const errorMessage = error?.message || "Generation failed";
       addToast(errorMessage, 'error');

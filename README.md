@@ -82,13 +82,14 @@ npm run build
 npm run lint                 # tsc --noEmit
 ```
 
-`GEMINI_API_KEY` is injected into the client bundle at build time, so restrict the key to your domain. The six `VITE_FIREBASE_*` values enable the profile.
+`GEMINI_API_KEY` is read only by the server function `api/generate.ts` and never reaches the browser; do not give it a `VITE_` prefix. `npm run dev` serves the interface only, so use `npx vercel dev` to generate images locally. The six `VITE_FIREBASE_*` values enable the profile.
 
 ```
 src/App.tsx         travellers, destination form, generation, album
 src/components/     style selector, crop modal, album card, profile modal, navigation, toasts
 src/translations.ts TR and EN strings
 src/lib/firebase.ts Firebase app
+api/generate.ts     Gemini proxy (Vercel function), holds the API key
 ```
 
 <div align="center">
