@@ -6,7 +6,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const finalConfig = {
   ...firebaseConfig,
-  // VITE_FIREBASE_* env vars override the JSON config (set these in Vercel & .env)
+  // VITE_FIREBASE_* env vars override the JSON config at build time
   apiKey:            import.meta.env.VITE_FIREBASE_API_KEY            || firebaseConfig.apiKey,
   authDomain:        import.meta.env.VITE_FIREBASE_AUTH_DOMAIN        || firebaseConfig.authDomain,
   projectId:         import.meta.env.VITE_FIREBASE_PROJECT_ID         || firebaseConfig.projectId,

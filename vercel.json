@@ -1,14 +1,12 @@
 {
-  "framework": "vite",
-  "functions": {
-    "api/generate.ts": {
-      "maxDuration": 120
-    }
-  },
-  "rewrites": [
+  "buildCommand": "mkdir -p dist && touch dist/.keep",
+  "installCommand": "true",
+  "outputDirectory": "dist",
+  "redirects": [
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/:path*",
+      "destination": "https://minikgezgin.kutluhangil.dev/:path*",
+      "permanent": true
     }
   ]
 }

@@ -1,5 +1,4 @@
-// Server-side Gemini proxy: GEMINI_API_KEY stays in Vercel and never reaches the browser.
-// The answer is streamed so that 2K images are not cut by the function response limit.
+// Gemini proxy: GEMINI_API_KEY stays on the server and never reaches the browser.
 const MODEL = 'gemini-3.1-flash-image-preview';
 const ASPECT_RATIOS = new Set(['1:1', '9:16', '16:9', '3:4', '4:3']);
 const RESOLUTIONS = new Set(['1K', '2K']);
@@ -8,8 +7,11 @@ const MAX_SUBJECTS = 6;
 const MAX_IMAGE_CHARS = 4_000_000;
 const WINDOW_MS = 60_000;
 const MAX_PER_WINDOW = 6;
+// Every image costs money, so the whole site shares one daily budget.
+const DAILY_LIMIT = Number(process.env.DAILY_IMAGE_LIMIT) || 30;
 
 const recent = new Map<string, number[]>();
+let budget = { day: '', used: 0 };
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -19,6 +21,15 @@ function isRateLimited(ip: string): boolean {
   return hits.length >= MAX_PER_WINDOW;
 }
 
+function takeFromBudget(): boolean {
+  const day = new Date().toISOString().slice(0, 10);
+  if (budget.day !== day) budget = { day, used: 0 };
+  if (budget.used >= DAILY_LIMIT) return false;
+  budget.used += 1;
+  return true;
+}
+
+// Cloudflare replaces 502 and 504 answers with its own page, so failures use 503.
 const fail = (status: number, message: string) =>
   Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -31,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return fail(503, 'Gemini is not configured');
 
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   if (isRateLimited(ip)) return fail(429, 'Too many requests, try again in a minute');
 
   const body = await request.json().catch(() => null);
@@ -46,6 +57,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!validImages || !destination || !ASPECT_RATIOS.has(body.aspectRatio) || !RESOLUTIONS.has(body.resolution)) {
     return fail(400, 'Invalid request');
   }
+  if (!takeFromBudget()) return fail(429, 'The daily image limit is reached, try again tomorrow');
 
   const description = text(body.description, 1_000);
   const style = text(body.style, 200);
@@ -76,13 +88,14 @@ export async function POST(request: Request): Promise<Response> {
       },
     );
     if (!upstream.ok || !upstream.body) {
-      const json = await upstream.json().catch(() => null);
-      return fail(upstream.status === 429 ? 429 : 502, json?.error?.message ?? `Gemini error ${upstream.status}`);
+      budget.used -= 1;
+      console.error(`Gemini answered ${upstream.status}`);
+      return fail(503, 'Image generation is not available right now, try again later');
     }
     return new Response(upstream.body, {
       headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' },
     });
   } catch {
-    return fail(504, 'Gemini did not answer in time');
+    return fail(503, 'Gemini did not answer in time');
   }
 }

@@ -3,7 +3,7 @@
 <img src="docs/media/hero.svg" alt="MinikGezgin — a pet photo and a destination become a travel photo that lands in the album" width="100%">
 
 <p>
-  <a href="https://minik-gezgin.vercel.app"><img alt="Live" src="https://img.shields.io/badge/live-send%20your%20pet%20travelling-ff9f5a?style=for-the-badge&labelColor=5b3a6b"></a>
+  <a href="https://minikgezgin.kutluhangil.dev"><img alt="Live" src="https://img.shields.io/badge/live-send%20your%20pet%20travelling-ff9f5a?style=for-the-badge&labelColor=5b3a6b"></a>
   <img alt="Gemini" src="https://img.shields.io/badge/Gemini%203.1%20Flash-image-7dd3fc?style=for-the-badge&labelColor=5b3a6b">
   <img alt="React" src="https://img.shields.io/badge/React%2019-Vite-f9a8d4?style=for-the-badge&labelColor=5b3a6b">
   <img alt="Languages" src="https://img.shields.io/badge/UI-TR%20%2F%20EN-ff9f5a?style=for-the-badge&labelColor=5b3a6b">
@@ -82,15 +82,19 @@ npm run build
 npm run lint                 # tsc --noEmit
 ```
 
-`GEMINI_API_KEY` is read only by the server function `api/generate.ts` and never reaches the browser; do not give it a `VITE_` prefix. `npm run dev` serves the interface only, so use `npx vercel dev` to generate images locally. The six `VITE_FIREBASE_*` values enable the profile.
+`GEMINI_API_KEY` is read only by the server function `api/generate.ts` and never reaches the browser; do not give it a `VITE_` prefix. `npm run dev` serves the interface only; to generate images locally run `npm run build` and `GEMINI_API_KEY=… npm start` (http://localhost:8080). All visitors share a daily image budget, `DAILY_IMAGE_LIMIT` (30 by default). The six `VITE_FIREBASE_*` values enable the profile.
 
 ```
 src/App.tsx         travellers, destination form, generation, album
 src/components/     style selector, crop modal, album card, profile modal, navigation, toasts
 src/translations.ts TR and EN strings
 src/lib/firebase.ts Firebase app
-api/generate.ts     Gemini proxy (Vercel function), holds the API key
+api/generate.ts     Gemini proxy, holds the API key and the usage limits
+server/serve.ts     serves the build and the proxy (Node 24, no dependencies)
+deploy/             Docker Compose setup and deploy script
 ```
+
+The site runs on a home server behind a Cloudflare Tunnel. `deploy/deploy.sh` type-checks, tests, builds and publishes it; it needs `deploy/.env` and `deploy/tunnel.env`, which stay out of git.
 
 <div align="center">
 <br>
